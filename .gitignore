@@ -1,0 +1,7 @@
+node_modules/
+tauri-app/src-tauri/target/
+tauri-app/src-tauri/gen/
+# copied from app/assets/sprites by `npm run sync`
+tauri-app/src/assets/
+app/assets/preview.png
+__pycache__/

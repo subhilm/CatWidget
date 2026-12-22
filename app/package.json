@@ -1,0 +1,14 @@
+{
+  "name": "desktop-cat",
+  "version": "0.1.0",
+  "description": "Kucing pixel-art yang hidup di desktop dan bereaksi pada kursor",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "sprites": "python ../tools/process_sprites.py --preview --colors 40"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "desktop-cat-tauri",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync": "node sync.js",
+    "dev": "node sync.js && tauri dev",
+    "build": "node sync.js && tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
