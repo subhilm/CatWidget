@@ -36,7 +36,19 @@ Mood tersimpan: **lapar** naik terus, **senang** naik saat dielus/diberi makan/b
 aktif dan pulih saat tidur. Energi rendah atau malam hari membuatnya cepat tidur; pagi hari ia meregang.
 
 Menu tray: statistik, beri makan, panggil kucing, tidurkan/bangunkan, mainan (bola benang, kejar kursor
-terus), suara, ukuran, sembunyikan, mulai bersama Windows.
+terus), suara, ganti kucing, ukuran, sembunyikan, mulai bersama Windows.
+
+## Ganti kucing dengan foto sendiri
+Menu tray → **Ganti kucing...**
+
+1. Siapkan gambar pixel-art berlatar magenta polos (`#FF00FF`), kucing tampak samping menghadap kanan, satu pose per gambar.
+2. **Pilih beberapa foto sekaligus** (nama file seperti di folder `Photo/` dikenali otomatis) atau klik kotak per pose.
+3. **Proses & pratinjau**. Kalau ada pose yang kebesaran/kekecilan, atur *Ukuran* lalu proses lagi.
+4. **Pakai kucing ini**. Tombol **Kucing bawaan** mengembalikan kucing asli.
+
+Hanya foto duduk yang wajib; pose yang kosong memakai pose terdekat (tanpa foto jalan, kucing meluncur).
+Hasilnya disimpan di `%APPDATA%\com.local.desktopcat\custom_cat.json`; foto asli tidak disalin.
+Pemrosesan ada di `tauri-app/src/renderer/pipeline.js` (versi JavaScript dari `tools/process_sprites.py`).
 
 ## Struktur
 ```

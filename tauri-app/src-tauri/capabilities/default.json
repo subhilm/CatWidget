@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the cat window",
-  "windows": ["main"],
+  "description": "Permissions for the cat and the change-cat window",
+  "windows": ["main", "studio"],
   "permissions": ["core:default"]
 }

@@ -22,6 +22,9 @@
     },
     getState: () => core.invoke('get_state'),
     getWorld: () => core.invoke('get_world'),
+    getCustomCat: () => core.invoke('get_custom_cat'),
+    saveCustomCat: (cat) => core.invoke('save_custom_cat', { cat }),
+    resetCustomCat: () => core.invoke('reset_custom_cat'),
     saveStats: (stats) => core.invoke('save_stats', { stats }),
     updateInfo: (hunger, happy, energy) => core.invoke('update_info', { hunger, happy, energy }),
   };

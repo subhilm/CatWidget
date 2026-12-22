@@ -19,7 +19,8 @@ use tauri::{
     image::Image,
     menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, Wry,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, Wry,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
@@ -42,6 +43,7 @@ impl Default for Settings {
 struct AppState {
     settings: Mutex<Settings>,
     file: PathBuf,
+    cat_file: PathBuf, // sprites made from the user's own photos; absent = built-in cat
     user_hidden: AtomicBool,
     fullscreen_hidden: AtomicBool,
     shown: AtomicBool,
@@ -144,6 +146,58 @@ fn update_info(state: State<AppState>, hunger: i32, happy: i32, energy: i32) {
     }
 }
 
+// ------------------------------------------------------------------ custom cat
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+fn reload_cat(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval("location.reload()");
+    }
+}
+
+#[tauri::command]
+fn get_custom_cat(state: State<AppState>) -> Option<Value> {
+    fs::read_to_string(&state.cat_file).ok().and_then(|s| serde_json::from_str(&s).ok())
+}
+
+#[tauri::command]
+fn save_custom_cat(app: AppHandle, state: State<AppState>, cat: Value) -> Result<(), String> {
+    if !cat["sprites"]["sit"].is_object() {
+        return Err("Data kucing tidak lengkap".into());
+    }
+    let tmp = state.cat_file.with_extension("tmp");
+    fs::write(&tmp, cat.to_string()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &state.cat_file).map_err(|e| e.to_string())?;
+    reload_cat(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn reset_custom_cat(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    if state.cat_file.exists() {
+        fs::remove_file(&state.cat_file).map_err(|e| e.to_string())?;
+    }
+    reload_cat(&app);
+    Ok(())
+}
+
+fn open_studio(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("studio") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return;
+    }
+    // building a window inside a menu event deadlocks on Windows, so do it from another thread
+    let app = app.clone();
+    thread::spawn(move || {
+        let _ = WebviewWindowBuilder::new(&app, "studio", WebviewUrl::App("renderer/studio.html".into()))
+            .title("Ganti kucing")
+            .inner_size(820.0, 700.0)
+            .additional_browser_args(BROWSER_ARGS) // must match the cat window: they share one WebView2 profile
+            .build();
+    });
+}
+
 // ------------------------------------------------------------------ tray menu
 fn handle_menu(app: &AppHandle, id: &str) {
     let st = app.state::<AppState>();
@@ -167,6 +221,7 @@ fn handle_menu(app: &AppHandle, id: &str) {
             let al = app.autolaunch();
             let _ = if want { al.enable() } else { al.disable() };
         }
+        "studio" => open_studio(app),
         "quit" => app.exit(0),
         "sound" | "ball" | "laser" => {
             let value = st
@@ -205,7 +260,8 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .invoke_handler(tauri::generate_handler![
-            get_state, get_world, set_ignore, move_window, save_stats, update_info
+            get_state, get_world, set_ignore, move_window, save_stats, update_info,
+            get_custom_cat, save_custom_cat, reset_custom_cat
         ])
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
@@ -244,6 +300,7 @@ fn main() {
             let hide_item = CheckMenuItem::with_id(app, "hide", "Sembunyikan kucing", true, false, None::<&str>)?;
             let autostart_on = app.autolaunch().is_enabled().unwrap_or(false);
             let auto_item = CheckMenuItem::with_id(app, "autostart", "Mulai bersama Windows", true, autostart_on, None::<&str>)?;
+            let studio = MenuItem::with_id(app, "studio", "Ganti kucing...", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
             let sep3 = PredefinedMenuItem::separator(app)?;
@@ -253,13 +310,14 @@ fn main() {
                 &[
                     &info_hunger, &info_happy, &info_energy, &sep1,
                     &feed, &come, &sleep, &toys_menu, &sep2,
-                    &toggle_items[2].1, &size_menu, &hide_item, &auto_item, &sep3, &quit,
+                    &toggle_items[2].1, &studio, &size_menu, &hide_item, &auto_item, &sep3, &quit,
                 ],
             )?;
 
             app.manage(AppState {
                 settings: Mutex::new(settings),
                 file,
+                cat_file: dir.join("custom_cat.json"),
                 user_hidden: AtomicBool::new(false),
                 fullscreen_hidden: AtomicBool::new(false),
                 shown: AtomicBool::new(false),
@@ -276,6 +334,12 @@ fn main() {
                 .menu(&menu)
                 .on_menu_event(|app, event| handle_menu(app, event.id().as_ref()))
                 .build(app)?;
+
+            // test hook: tray menus cannot be clicked from the debugging port
+            #[cfg(debug_assertions)]
+            if std::env::var_os("CAT_OPEN_STUDIO").is_some() {
+                open_studio(app.handle());
+            }
 
             let win = app.get_webview_window("main").expect("main window");
             win.set_ignore_cursor_events(true)?;

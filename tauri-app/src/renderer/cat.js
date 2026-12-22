@@ -27,11 +27,17 @@ const now = () => performance.now();
 
 // ----------------------------------------------------------------------------- sprites
 const sprites = {};
+// a custom cat may come with only some poses: fill the gaps with its own closest one (never the built-in cat)
+const FALLBACK = [['sit', 'idle_0'], ['idle_0', 'sit'], ['idle_1', 'idle_0'], ['idle_2', 'idle_0'], ['idle_3', 'idle_0'],
+  ['walk_0', 'sit'], ['walk_1', 'walk_0'], ['walk_2', 'walk_0'], ['walk_3', 'walk_1'], ['sleep', 'sit'], ['petted', 'sit'],
+  ['groom', 'sit'], ['dragged', 'sit'], ['pounce_0', 'walk_0'], ['pounce_1', 'pounce_0'], ['pounce_2', 'pounce_0']];
+
 async function loadSprites() {
-  const manifest = await (await fetch('../assets/sprites/manifest.json')).json();
+  const custom = await window.catApi.getCustomCat().catch(() => null);
+  const manifest = custom ? custom.sprites : await (await fetch('../assets/sprites/manifest.json')).json();
   await Promise.all(Object.entries(manifest).map(async ([name, m]) => {
     const img = new Image();
-    img.src = '../assets/sprites/' + m.file;
+    img.src = custom ? m.png : '../assets/sprites/' + m.file;
     await img.decode();
     const c = document.createElement('canvas');
     c.width = m.w; c.height = m.h;
@@ -44,6 +50,9 @@ async function loadSprites() {
     // (the window only reserves room below the feet for a few cells), the scruff is just where the cursor holds it.
     sprites[name] = { ...m, img, mask, px: m.pivotX, py: name === 'dragged' ? m.h : m.pivotY };
   }));
+  for (const [name, from] of FALLBACK) {
+    if (!sprites[name] && sprites[from]) sprites[name] = name === 'dragged' ? { ...sprites[from], py: sprites[from].h } : sprites[from];
+  }
 }
 
 const ANIMS = {
@@ -235,7 +244,7 @@ function spriteFor() {
 // and only after it has pointed the same way for a moment so the eyes do not flicker
 const LOOK_RANGE = 700;   // device px: farther than this she just sits and breathes
 function lookWanted() {
-  if (!sprites.look_l || cat.state !== 'idle' || cat.t < 0.4) return null;
+  if (cat.state !== 'idle' || cat.t < 0.4) return null;
   const hx = cat.x + cat.dir * 6 * C, hy = cat.y - 38 * C;
   const dx = (cursor.x - hx) * cat.dir, dy = cursor.y - hy;
   const dist = Math.hypot(dx, dy);
